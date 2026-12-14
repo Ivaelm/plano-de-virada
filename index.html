@@ -281,6 +281,17 @@
       .habit.done { border-color: var(--good); }
       .habit.done .box { background: var(--good); border-color: var(--good); color: #fff; }
       .habit.done .ht { color: var(--muted); text-decoration: line-through; }
+      .assistant { display:flex; gap:14px; align-items:flex-start; background:var(--ember-soft); border:1.5px solid var(--ember); border-radius:var(--radius); padding:16px; margin:16px 0; }
+      .assistant svg { flex:0 0 auto; width:52px; height:52px; filter:drop-shadow(0 4px 10px rgba(255,122,26,.55)); animation:trailBob 1.8s ease-in-out infinite alternate; }
+      @media (prefers-reduced-motion: reduce) { .assistant svg { animation:none; } }
+      .assistant .a-name { font-family:"Oswald",sans-serif; letter-spacing:.14em; text-transform:uppercase; font-size:.75rem; color:var(--ember); }
+      .assistant .a-msg { margin:4px 0 0; color:var(--ink); font-size:1rem; line-height:1.45; }
+      .assistant .a-count { margin-top:8px; font-family:"Oswald",sans-serif; font-size:.85rem; color:var(--muted); letter-spacing:.06em; text-transform:uppercase; }
+      .assistant .a-count strong { color:var(--ember); }
+      .reminder-box { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-top:16px; }
+      .reminder-box label { font-weight:600; font-size:.95rem; }
+      .reminder-box input[type="time"] { background:var(--surface); color:var(--ink); border:1.5px solid var(--line); border-radius:8px; padding:9px 12px; font-family:inherit; font-size:1rem; min-height:44px; }
+      .reminder-box .r-note { flex-basis:100%; font-size:.87rem; color:var(--muted); margin:0; }
       .today-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .btn.fail { background: transparent; border: 1.5px solid var(--bad); color: var(--bad); box-shadow: none; }
       .btn.fail:hover { background: rgba(255,90,71,.1); }
@@ -857,7 +868,22 @@
           <span class="fase" style="font-family:Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ember);font-size:.82rem" id="td-fase"></span>
           <h3 id="td-title" style="margin-top:6px"></h3>
           <p class="mission" id="td-mission"></p>
+          <div class="assistant" id="assistant" role="status" aria-live="polite">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3c3 8 12 12 12 22a12 12 0 1 1-24 0c0-6 4-9 6-14 1 3 3 5 5 6-1-5 0-10 1-14z" fill="#ff7a1a"/><path d="M24 18c2 4 6 6 6 11a6 6 0 1 1-12 0c0-4 3-6 6-11z" fill="#ffd98a"/><circle cx="21" cy="30" r="1.6" fill="#231400"/><circle cx="27" cy="30" r="1.6" fill="#231400"/><path d="M21 35q3 2.4 6 0" stroke="#231400" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+            <div>
+              <span class="a-name">Brasa · seu auxiliar</span>
+              <p class="a-msg" id="assistant-msg">Vamos ao dia de hoje. Marque cada item conforme for executando — eu acompanho você.</p>
+              <div class="a-count" id="assistant-count"></div>
+            </div>
+          </div>
+          <p style="font-weight:700;margin:0 0 10px">Checklist de hoje — toque para marcar o que já executou:</p>
           <ul class="habit-list" id="td-habits"></ul>
+          <div class="reminder-box">
+            <label for="reminder-time">🔔 Lembrete diário às</label>
+            <input type="time" id="reminder-time" value="07:00" />
+            <button class="btn small" id="btn-reminder" type="button">Ativar lembrete</button>
+            <p class="r-note" id="reminder-note">Instale o app na tela inicial e ative o lembrete: no horário escolhido, com o app instalado/aberto, eu te aviso para executar o dia. Sem servidor, o aviso depende do aparelho — não é push garantido com o app fechado.</p>
+          </div>
           <div class="journal" id="today-journal">
             <h4 id="j-title">Seu resumo deste dia</h4>
             <p class="jsub">Escreva com as suas palavras. Isso fica salvo neste aparelho e, no fim do plano, você relê dia por dia o que viveu — sem resumo de robô: é a sua própria mensagem para você.</p>
@@ -1635,7 +1661,9 @@
         journal: {},
         pendingDay: null,
         failStreak: 0,
-        finished: false
+        finished: false,
+        checks: {},
+        reminder: { enabled: false, time: "07:00", lastNotified: "" }
       };
 
       function unlockedDays() {
@@ -1652,7 +1680,8 @@
             hasPlan: state.hasPlan, linkPlan: state.linkPlan,
             currentDay: state.currentDay, dayStatus: state.dayStatus,
             journal: state.journal, pendingDay: state.pendingDay,
-            failStreak: state.failStreak, finished: state.finished
+            failStreak: state.failStreak, finished: state.finished,
+            checks: state.checks, reminder: state.reminder
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
         } catch (e) {}
@@ -1672,6 +1701,8 @@
           state.currentDay = d.currentDay || 1; state.dayStatus = d.dayStatus || {};
           state.journal = d.journal || {}; state.pendingDay = d.pendingDay || null;
           state.failStreak = d.failStreak || 0; state.finished = !!d.finished;
+          state.checks = d.checks && typeof d.checks === "object" ? d.checks : {};
+          if (d.reminder && typeof d.reminder === "object") state.reminder = { enabled: !!d.reminder.enabled, time: d.reminder.time || "07:00", lastNotified: d.reminder.lastNotified || "" };
           if (d.linkPlan === 10 || d.linkPlan === 40) state.linkPlan = Math.max(state.linkPlan || 0, d.linkPlan) || d.linkPlan;
           return true;
         } catch (e) { return false; }
@@ -2055,6 +2086,27 @@
         $("btn-next-day").textContent = "Começar o Dia " + state.pendingDay;
         t.classList.add("show");
       }
+      var ASSISTANT_MSGS = [
+        "Isso. Um item executado vale mais que dez planejados.",
+        "Marcado. É assim que o dia vira: item por item, sem negociar com a desculpa.",
+        "Boa. Você não está esperando motivação — está executando. Continua.",
+        "Registrado. O seu eu de amanhã agradece o de hoje.",
+        "Perfeito. Constância é isso: pequeno, feito, repetido."
+      ];
+      function assistantSay(msg) { var el = $("assistant-msg"); if (el) el.textContent = msg; }
+      function checksFor(dia, total) {
+        if (!Array.isArray(state.checks[dia])) state.checks[dia] = [];
+        var arr = state.checks[dia];
+        while (arr.length < total) arr.push(false);
+        return arr;
+      }
+      function assistantCount(dia, total) {
+        var arr = checksFor(dia, total);
+        var done = arr.filter(Boolean).length;
+        var el = $("assistant-count");
+        if (el) el.innerHTML = "Checklist: <strong>" + done + " de " + total + "</strong> itens executados";
+        return done;
+      }
       function renderToday() {
         var p = state.plan;
         var banner = $("reset-banner");
@@ -2083,12 +2135,31 @@
         $("j-fez").value = jNow.fez || "";
         $("j-bom").value = jNow.bom || "";
         $("j-ruim").value = jNow.ruim || "";
-        $("td-habits").innerHTML = day.habitos.map(function (h) {
-          return '<li><button type="button" class="habit"><span class="box">✓</span><span class="ht">' + esc(h) + "</span></button></li>";
+        var savedChecks = checksFor(day.dia, day.habitos.length);
+        $("td-habits").innerHTML = day.habitos.map(function (h, i) {
+          return '<li><button type="button" class="habit' + (savedChecks[i] ? " done" : "") + '" aria-pressed="' + !!savedChecks[i] + '"><span class="box">✓</span><span class="ht">' + esc(h) + "</span></button></li>";
         }).join("");
+        var doneNow = assistantCount(day.dia, day.habitos.length);
+        if (!state.dayStatus[day.dia]) {
+          assistantSay(doneNow === 0
+            ? "Dia " + day.dia + " na trilha. Comece pelo primeiro item do checklist — executar pequeno é o que move o círculo."
+            : doneNow >= day.habitos.length
+              ? "Checklist completo. Agora feche o dia no botão abaixo e veja a trilha avançar."
+              : "Você já executou " + doneNow + " de " + day.habitos.length + ". Faltam " + (day.habitos.length - doneNow) + " — um de cada vez.");
+        }
         var habits = $("td-habits").querySelectorAll(".habit");
-        habits.forEach(function (el) {
-          el.addEventListener("click", function () { el.classList.toggle("done"); });
+        habits.forEach(function (el, i) {
+          el.addEventListener("click", function () {
+            var arr = checksFor(day.dia, day.habitos.length);
+            arr[i] = !arr[i];
+            el.classList.toggle("done", arr[i]);
+            el.setAttribute("aria-pressed", String(arr[i]));
+            saveState();
+            var done = assistantCount(day.dia, day.habitos.length);
+            if (!arr[i]) assistantSay("Desmarcado. Sem problema — mas só desmarque se realmente não executou. O checklist é o seu espelho, não uma vitrine.");
+            else if (done >= day.habitos.length) assistantSay("Checklist completo, " + (state.name.trim().split(" ")[0] || "guerreiro") + ". Escreva o resumo do dia e toque em “Dia cumprido” — a trilha avança na hora.");
+            else assistantSay(ASSISTANT_MSGS[(done - 1) % ASSISTANT_MSGS.length] + " Faltam " + (day.habitos.length - done) + ".");
+          });
         });
         var registered = !!state.dayStatus[day.dia];
         $("btn-done").disabled = registered; $("btn-fail").disabled = registered;
@@ -2159,14 +2230,16 @@
         else state.pendingDay = state.currentDay + 1; /* NÃO avança sozinho: o próximo dia só começa na confirmação */
         saveState();
         renderDaysGrid(); renderToday(); renderJournal(); updateProgress();
-        var dg = $("days-guide"); if (dg) dg.open = false;
+        assistantSay(result === "done"
+          ? "Dia fechado e salvo. Olhe a trilha: o círculo acendeu e o próximo já está brilhando. É assim, um dia de cada vez, até o Dia " + state.chosenDays + "."
+          : "Falha registrada, sem drama e sem apagar o dia. Anote o motivo no resumo — quem registra a falha não repete a falha. Amanhã a trilha continua de onde parou.");
         if (state.pendingDay) {
           var t = $("day-transition");
           if (t) setTimeout(function () { t.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
         }
       }
       function resetPlan() {
-        state.dayStatus = {}; state.journal = {}; state.pendingDay = null; state.failStreak = 0; state.currentDay = 1; state.finished = false;
+        state.dayStatus = {}; state.journal = {}; state.checks = {}; state.pendingDay = null; state.failStreak = 0; state.currentDay = 1; state.finished = false;
         $("day-detail").classList.remove("show");
         saveState();
         renderDaysGrid(); renderToday(); renderJournal(); updateProgress();
@@ -2250,7 +2323,7 @@
       function redo() {
         var keepLink = state.linkPlan;
         state.answers = [null, null, null, null, null, null, null, null, null, null];
-        state.dayStatus = {}; state.journal = {}; state.pendingDay = null; state.failStreak = 0; state.currentDay = 1; state.finished = false;
+        state.dayStatus = {}; state.journal = {}; state.checks = {}; state.pendingDay = null; state.failStreak = 0; state.currentDay = 1; state.finished = false;
         state.accessStart = null; state.accessDays = 0; state.hasPlan = false; state.plan = null;
         state.name = ""; state.signDate = ""; state.linkPlan = keepLink;
         clearSaved();
@@ -2363,6 +2436,58 @@
       ["j-fez", "j-bom", "j-ruim"].forEach(function (id) {
         $(id).addEventListener("input", saveJournalFromForm);
       });
+
+      /* ============ LEMBRETE DIÁRIO (navegador, sem servidor) ============ */
+      function reminderNote(txt) { var n = $("reminder-note"); if (n) n.textContent = txt; }
+      function syncReminderUI() {
+        var t = $("reminder-time"), b = $("btn-reminder");
+        if (!t || !b) return;
+        t.value = state.reminder.time || "07:00";
+        b.textContent = state.reminder.enabled ? "Lembrete ativo ✓ (toque para desligar)" : "Ativar lembrete";
+        if (state.reminder.enabled) reminderNote("Lembrete ativo para as " + state.reminder.time + ". Com o app instalado/aberto nesse horário eu te aviso. Sem servidor, não há push garantido com o app totalmente fechado — instale na tela inicial para facilitar.");
+      }
+      function checkReminder() {
+        if (!state.reminder.enabled || state.finished || !state.hasPlan) return;
+        var now = new Date();
+        var hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+        var today = now.toISOString().slice(0, 10);
+        if (hhmm >= state.reminder.time && state.reminder.lastNotified !== today && !state.dayStatus[state.currentDay]) {
+          state.reminder.lastNotified = today;
+          saveState();
+          assistantSay("Hora do Dia " + state.currentDay + ". Abra o checklist e execute o primeiro item — eu estou aqui acompanhando.");
+          try {
+            if ("Notification" in window && Notification.permission === "granted") {
+              new Notification("Plano de Virada — Dia " + state.currentDay, { body: "Hora de executar o checklist de hoje. Um item de cada vez." });
+            }
+          } catch (e) {}
+        }
+      }
+      $("btn-reminder").addEventListener("click", function () {
+        if (state.reminder.enabled) {
+          state.reminder.enabled = false; saveState(); syncReminderUI();
+          reminderNote("Lembrete desligado. Você pode reativar quando quiser.");
+          return;
+        }
+        state.reminder.time = $("reminder-time").value || "07:00";
+        state.reminder.enabled = true;
+        state.reminder.lastNotified = "";
+        saveState(); syncReminderUI(); checkReminder();
+        if ("Notification" in window && Notification.permission === "default") {
+          Notification.requestPermission().then(function (perm) {
+            if (perm !== "granted") reminderNote("Permissão de notificação não concedida: o lembrete aparece dentro do app ao abrir, mas não como aviso do sistema. Você pode liberar nas configurações do navegador.");
+          }).catch(function () {});
+        } else if (!("Notification" in window)) {
+          reminderNote("Este navegador não suporta notificações: o lembrete aparece dentro do app ao abrir. Instale na tela inicial para não esquecer.");
+        }
+      });
+      $("reminder-time").addEventListener("change", function () {
+        state.reminder.time = this.value || "07:00";
+        state.reminder.lastNotified = "";
+        saveState(); syncReminderUI();
+      });
+      syncReminderUI();
+      setInterval(checkReminder, 30000);
+      setTimeout(checkReminder, 1500);
 
       /* ============ INSTALAÇÃO DO APP ============ */
       var deferredInstall = null;
